@@ -36,35 +36,24 @@ void App::glfw_fb_size_callback(GLFWwindow *window, int width, int height) {
   glViewport(0, 0, width, height);
 }
 
-void App::draw(sph::SPHSystem &sph) {
-  float aspect_ratio;
-  int width, height;
-  glfwGetFramebufferSize(this->main_window, &width, &height);
-  aspect_ratio = width / (float)height;
-  glViewport(0, 0, width, height);
-
-  // glClearColor(.2f, .3f, .3f, 1.0f);
+void App::draw(sph::SPHSystem &sph, Shader &shader) {
   glClearColor(0.090196, 0.113725, 0.137255, 1);
-  glClear(GL_COLOR_BUFFER_BIT);
+  glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
-  glMatrixMode(GL_PROJECTION);
-  glLoadIdentity();
-  glOrtho(0, width, 0, height, -1, 1);
+  shader.use();
 
-  glMatrixMode(GL_MODELVIEW);
-  glLoadIdentity();
+  glm::mat4 projection = glm::perspective(glm::radians(45.0f), (float)this->screen_x / (float)this->screen_y, 0.1f, 5000.0f);
+  glm::mat4 view = glm::lookAt(camera_pos, camera_target, camera_up);
+  shader.setMat4("projection", projection);
+  shader.setMat4("view", view);
 
-  // Draw particles.
-  glEnable(GL_POINT_SMOOTH);
-  glPointSize(10);
-  glVertexPointer(2, GL_FLOAT, sizeof(sph::Particle),
-                  &sph.particles[0].position);
-  glColorPointer(3, GL_FLOAT, sizeof(sph::Particle), &sph.particles[0].color);
-  glEnableClientState(GL_VERTEX_ARRAY);
-  glEnableClientState(GL_COLOR_ARRAY);
+  glm::mat4 model = glm::mat4(1.0f);
+  shader.setMat4("model", model);
+
+  glBindVertexArray(this->VAO);
+  glBindBuffer(GL_ARRAY_BUFFER, this->VBO);
+  glBufferData(GL_ARRAY_BUFFER, sizeof(sph::Particle) * sph.particles.size(), sph.particles.data(), GL_DYNAMIC_DRAW);
   glDrawArrays(GL_POINTS, 0, static_cast<GLsizei>(sph.particles.size()));
-  glDisableClientState(GL_VERTEX_ARRAY);
-  glDisableClientState(GL_COLOR_ARRAY);
 }
 
 int App::render_simulation(sph::SPHSystem &sph) {
@@ -98,6 +87,7 @@ int App::render_simulation(sph::SPHSystem &sph) {
 
   // init GLAD.
   gladLoadGLLoader((GLADloadproc)glfwGetProcAddress);
+  glEnable(GL_DEPTH_TEST);
 
   // framebuffer callback enabled for the main window.
   glfwSetFramebufferSizeCallback(this->main_window,
@@ -105,6 +95,18 @@ int App::render_simulation(sph::SPHSystem &sph) {
 
   // SPH part.
   sph.init();
+
+  Shader shader("shaders/shader.vert", "shaders/shader.frag");
+
+  glGenVertexArrays(1, &this->VAO);
+  glGenBuffers(1, &this->VBO);
+  glBindVertexArray(this->VAO);
+
+  glBindBuffer(GL_ARRAY_BUFFER, this->VBO);
+  glBufferData(GL_ARRAY_BUFFER, sizeof(sph::Particle) * sph.particles.size(), sph.particles.data(), GL_DYNAMIC_DRAW);
+
+  glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(sph::Particle), (void*)0);
+  glEnableVertexAttribArray(0);
 
   while (!glfwWindowShouldClose(this->main_window)) {
     // User input.
@@ -114,12 +116,15 @@ int App::render_simulation(sph::SPHSystem &sph) {
     sph.compute();
 
     // Rendering.
-    this->draw(sph);
+    this->draw(sph, shader);
 
     // Poll events and finally, swap buffer.
     glfwSwapBuffers(this->main_window);
     glfwPollEvents();
   }
+
+  glDeleteVertexArrays(1, &this->VAO);
+  glDeleteBuffers(1, &this->VBO);
 
   glfwDestroyWindow(this->main_window);
   glfwTerminate();

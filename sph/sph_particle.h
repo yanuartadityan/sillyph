@@ -3,16 +3,16 @@
 
 #include "sph_common.h"
 #include <glm/gtx/string_cast.hpp>
-#include <glm/vec2.hpp>
+#include <glm/vec3.hpp>
 #include <iostream>
 #include <vector>
 
 namespace sph {
 struct Particle {
   // Properties.
-  glm::vec2 position;
-  glm::vec2 velocity;
-  glm::vec2 force;
+  glm::vec3 position;
+  glm::vec3 velocity;
+  glm::vec3 force;
   glm::vec3 color;
   float dense;
   float pressure;
